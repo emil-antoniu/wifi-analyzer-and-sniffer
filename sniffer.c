@@ -5,6 +5,7 @@
 /* Ethernet addresses are 6 bytes */
 #define ETHER_ADDR_LEN	6
 #define MAC_80211_ADDR_LEN	6
+#define ETHER_HEADER_LEN 14 // always 14
 
 /* Ethernet header */
 struct ethernet_header {
@@ -13,7 +14,7 @@ struct ethernet_header {
 	u_short ether_type; /* IP? ARP? RARP? etc */
 } __attribute__((__packed__));
 
-/* Radiotap header */
+/* Radiotap fixed base header - always 8 bytes */
 struct radiotap_fixed_base_header {
 	u_int8_t        it_version;     /* always 0 */
 	u_int8_t        it_pad;			/* always 0 */
@@ -21,8 +22,10 @@ struct radiotap_fixed_base_header {
 	u_int32_t       it_present;     /* which optional fields are included after this one */
 } __attribute__((__packed__));
 
-/* 802.11 MAC header */
-/* Start after it_len bytes in the 802.11 frame */
+/* 4-byte extended bitmasks and variable-length radio fields */
+
+/* 802.11 MAC header - 24 or 26 bytes */
+/* Start exactly after it_len bytes in the 802.11 frame */
 struct MAC_80211_header {
 	u_int16_t frame_control;
 	u_int16_t duration;
@@ -36,19 +39,14 @@ struct MAC_80211_header {
 
 } __attribute__((__packed__));
 
-/* LLC/SNAP header */
+/* LLC/SNAP header - fixed 8 bytes */
 struct LLC_SNAP_header {
 	u_int8_t dsap;
 	u_int8_t ssap;
 	u_int8_t ctrl;
-	u_int8_t oui;
+	u_int8_t oui[3];
 	u_int16_t ethertype;
 } __attribute__((__packed__));
-
-
-/* ethernet headers are always exactly 14 bytes */
-#define SIZE_ETHERNET 14
-const struct ethernet_header *ethernet; /* The ethernet header */
 
 int main(int argc, char *argv[])
 {
@@ -65,24 +63,60 @@ int main(int argc, char *argv[])
 		return(2);
 	}
 
-	printf("Which header? %i\n", pcap_datalink(handle)); // 127 https://www.tcpdump.org/linktypes.html
+	u_int16_t linktype = pcap_datalink(handle);
 
-	const u_char *packet;		/* The actual packet */
-	struct pcap_pkthdr header;	/* The header that pcap gives us */
+	for (u_int8_t i = 0; i <= 10; i++) {
+		switch (linktype) {
+			case 1:
+				{
+				printf("LINKTYPE_ETHERNET - %i\n", linktype);
 
-	packet = pcap_next(handle, &header);
-	printf("Jacked a packet with length of [%d]\n", header.len);
+				const u_char *packet;		/* The actual packet */
+				struct pcap_pkthdr header;	/* The header that pcap gives us */
+				const struct ethernet_header *ethernet; /* The ethernet header */
 
-	ethernet = (struct ethernet_header*)(packet);
+				packet = pcap_next(handle, &header); /* The actual packet */
+				printf("Jacked a packet with length of [%d]\n", header.len);
+				// ethernet = (struct ethernet_header*)(packet);
+
+		    	break;
+				}
+			case 127:
+				{
+				printf("LINKTYPE_IEEE802_11_RADIOTAP - %i\n", linktype);
+
+				const u_char *packet;		/* The actual packet */
+				struct pcap_pkthdr header;	/* The header that pcap gives us */
+				const struct radiotap_fixed_base_header *radiotap;
+				const struct MAC_80211_header *mac;
+				const struct LLC_SNAP_header *llc_snap;
+
+				packet = pcap_next(handle, &header); /* The actual packet */
+				printf("Jacked a packet with length of [%d]\n", header.len);
+
+				// Typecasting
+				radiotap = (struct radiotap_fixed_base_header*)(packet);
+				mac = (struct MAC_80211_header*)(packet + radiotap->it_len);
+				llc_snap = (struct LLC_SNAP_header*)(packet + radiotap->it_len + MAC_HEADER_LEN); // undefined variable
+
+		    	break;
+				}
+			default:
+				{
+		    	printf("Received neither a radiotap or ethernet header - %i\n", linktype);
+				return 2;
+				}
+		}
+	}
 	
 	/* Tests */
-	printf("\n\n\n");
-	for(unsigned int i = 0; i < ETHER_ADDR_LEN; i++) printf("%c", ethernet->ether_dhost[i]);
-	printf("\n");
-	for(unsigned int i = 0; i < ETHER_ADDR_LEN; i++) printf("%c", ethernet->ether_shost[i]);
-	printf("\n");
-	printf("%d", ethernet->ether_type);
-	printf("\n");
+	// printf("\n\n\n");
+	// for(unsigned int i = 0; i < ETHER_ADDR_LEN; i++) printf("%c", ethernet->ether_dhost[i]);
+	// printf("\n");
+	// for(unsigned int i = 0; i < ETHER_ADDR_LEN; i++) printf("%c", ethernet->ether_shost[i]);
+	// printf("\n");
+	// printf("%d", ethernet->ether_type);
+	// printf("\n");
 
 	// End
 	pcap_close(handle);
