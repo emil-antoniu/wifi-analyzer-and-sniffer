@@ -14,6 +14,7 @@ struct ethernet_header {
 	u_short ether_type; /* IP? ARP? RARP? etc */
 } __attribute__((__packed__));
 
+/* Radiotap header is the fixed base header + extended bitmasks + variable-length radio fields */
 /* Radiotap fixed base header - always 8 bytes */
 struct radiotap_fixed_base_header {
 	u_int8_t        it_version;     /* always 0 */
@@ -27,15 +28,15 @@ struct radiotap_fixed_base_header {
 /* 802.11 MAC header - 24 or 26 bytes */
 /* Start exactly after it_len bytes in the 802.11 frame */
 struct MAC_80211_header {
-	u_int16_t frame_control;
+	u_int16_t frame_control; // check bit by bit
 	u_int16_t duration;
 	u_char addr_1[MAC_80211_ADDR_LEN];
 	u_char addr_2[MAC_80211_ADDR_LEN];
 	u_char addr_3[MAC_80211_ADDR_LEN];
 	u_int16_t sequence_control;
-	// u_char addr_4[MAC_80211_ADDR_LEN];
+	// u_char addr_4[MAC_80211_ADDR_LEN]; // WDS frames when both the To DS and From DS bits in frame_control are set to 1
 	// DATA
-	// u_int32_t fcs;
+	// u_int32_t fcs; // trailer
 
 } __attribute__((__packed__));
 
@@ -97,7 +98,24 @@ int main(int argc, char *argv[])
 				// Typecasting
 				radiotap = (struct radiotap_fixed_base_header*)(packet);
 				mac = (struct MAC_80211_header*)(packet + radiotap->it_len);
-				llc_snap = (struct LLC_SNAP_header*)(packet + radiotap->it_len + MAC_HEADER_LEN); // undefined variable
+				llc_snap = (struct LLC_SNAP_header*)(packet + radiotap->it_len + 24); // leave QoS out for now
+
+		    	printf("Fixed base radiotap header fields:\n");
+		    	printf(" - version: %i\n", radiotap->it_version);
+		    	printf(" - pad: %i\n", radiotap->it_pad);
+		    	printf(" - len: %i\n", radiotap->it_len);
+		    	printf(" - present: %i\n", radiotap->it_present);
+
+				// skip it_len bytes
+
+		    	printf("MAC header fields:\n");
+		    	printf(" - frame_control: %i\n", mac->frame_control);
+		    	printf(" - duration: %i\n", mac->duration);
+		    	printf(" - mac_addr_1: %s\n", mac->addr_1);
+		    	printf(" - mac_addr_2: %s\n", mac->addr_2);
+		    	printf(" - mac_addr_3: %s\n", mac->addr_3);
+		    	printf(" - sequence_control: %i\n", mac->sequence_control);
+
 
 		    	break;
 				}
