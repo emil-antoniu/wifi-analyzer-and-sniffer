@@ -24,6 +24,7 @@ struct radiotap_fixed_base_header {
 } __attribute__((__packed__));
 
 /* 4-byte extended bitmasks and variable-length radio fields */
+/* only needed for frequency and signal strength */
 
 /* 802.11 MAC header - 24 or 26 bytes */
 /* Start exactly after it_len bytes in the 802.11 frame */
@@ -49,6 +50,29 @@ struct LLC_SNAP_header {
 	u_int16_t ethertype;
 } __attribute__((__packed__));
 
+void bit_parser_u_char (u_char field) {
+
+}
+
+void bit_parser_u_short (u_char field) {
+
+}
+
+void bit_parser_u_int8_t (u_int8_t field) {
+    for (int8_t i = sizeof(u_int8_t) * 8 - 1; i >= 0; i--) {
+        printf("%d", (field >> i) & 1);
+    }
+    printf("\n");
+}
+
+void bit_parser_u_int16_t (u_int16_t field) {
+
+}
+
+void bit_parser_u_int32_t (int32_t field) {
+
+}
+
 int main(int argc, char *argv[])
 {
 	char errbuf[PCAP_ERRBUF_SIZE];
@@ -66,7 +90,7 @@ int main(int argc, char *argv[])
 
 	u_int16_t linktype = pcap_datalink(handle);
 
-	for (u_int8_t i = 0; i <= 10; i++) {
+	for (u_int8_t i = 0; i <= 1; i++) {
 		switch (linktype) {
 			case 1:
 				{
@@ -101,7 +125,7 @@ int main(int argc, char *argv[])
 				llc_snap = (struct LLC_SNAP_header*)(packet + radiotap->it_len + 24); // leave QoS out for now
 
 		    	printf("Fixed base radiotap header fields:\n");
-		    	printf(" - version: %i\n", radiotap->it_version);
+		    	printf(" - version: "); bit_parser_u_int8_t(radiotap->it_version);
 		    	printf(" - pad: %i\n", radiotap->it_pad);
 		    	printf(" - len: %i\n", radiotap->it_len);
 		    	printf(" - present: %i\n", radiotap->it_present);
@@ -115,7 +139,6 @@ int main(int argc, char *argv[])
 		    	printf(" - mac_addr_2: %s\n", mac->addr_2);
 		    	printf(" - mac_addr_3: %s\n", mac->addr_3);
 		    	printf(" - sequence_control: %i\n", mac->sequence_control);
-
 
 		    	break;
 				}
